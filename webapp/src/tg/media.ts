@@ -106,11 +106,34 @@ export function itemOf(
         chatId: msg.chat.id,
         messageId: msg.id,
     })
+            const raw = msg.raw._ === 'message' ? msg.raw : null
+    const rawMedia = raw?.media?._ === 'messageMediaDocument' ? raw.media : null
+    const coverPhoto = rawMedia?.videoCover?._ === 'photo' ? rawMedia.videoCover : null
+    const coverSize = coverPhoto?.sizes.find((s) => s.type === 'm' || s.type === 'x' || s.type === 'y') ?? coverPhoto?.sizes.at(-1)
+    const coverLoc: FileLocation | null =
+        coverPhoto && coverSize && 'w' in coverSize
+            ? {
+                  dcId: coverPhoto.dcId,
+                  fileSize: 'size' in coverSize ? coverSize.size : undefined,
+                  location: {
+                      _: 'inputPhotoFileLocation',
+                      id: coverPhoto.id,
+                      accessHash: coverPhoto.accessHash,
+                      fileReference: coverPhoto.fileReference,
+                      thumbSize: coverSize.type,
+                  },
+              }
+            : null
+    const coverId = coverPhoto ? `cover${coverPhoto.id.toString()}` : null
+
     const own = m.getThumbnail('m') ?? m.thumbnails[0] ?? null
     const photo = albumPhoto ? photoThumb(albumPhoto) : null
-    const thumb = photo ?? own
-    if (thumb) thumbnails.set(thumb.uniqueFileId, thumb)
-    const raw = msg.raw._ === 'message' ? msg.raw : null
+    const fallbackThumb = photo ?? own
+    const thumbKey = coverLoc && coverId ? coverId : (fallbackThumb?.uniqueFileId ?? null)
+    if (coverLoc && coverId) thumbnails.set(coverId, coverLoc)
+    else if (fallbackThumb) thumbnails.set(fallbackThumb.uniqueFileId, fallbackThumb)
+
+
     return {
         key,
         size,
@@ -122,7 +145,8 @@ export function itemOf(
         name: name || title,
         chat: msg.chat.displayName,
         date: msg.date.getTime(),
-        thumb: thumb?.uniqueFileId ?? null,
+                thumb: thumb?.uniqueFileId ?? null,
+,
         cover: coverKey(m),
         fileName: m.fileName ?? undefined,
         zip: ZIP_NAME.test(m.fileName ?? '') || undefined,

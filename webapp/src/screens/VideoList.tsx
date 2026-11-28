@@ -74,7 +74,8 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
     const [picture, setPicture] = createSignal<string | null>(null)
     // Asked once the card is on screen (and its Home row has stayed there), taken back when it leaves (HX54).
     // Not asked when it is an uploader's advert (promo.ts): the cover gradient stands in.
-    const { seen } = useCardThumb({ el: () => el, thumb: () => props.thumb, skip: () => isPromoCover(props.cover), open: useContext(AskGate), onUrl: setSrc })
+    const { seen } = useCardThumb({ el: () => el, thumb: () => props.thumb, skip: () => false, open: useContext(AskGate), onUrl: setSrc })
+
     createEffect(() => {
         const ask = props.poster
         if (!seen() || !ask || !settings().posters) return void setPicture(null)
@@ -101,7 +102,7 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
             <span class="card-mark" aria-hidden="true">
                 <Icon icon={PlayCircleIcon} size={56} />
             </span>
-            <Show when={src() && !isPromoCover(props.cover)}>
+            <Show when={src()}>
                 <img class="card-thumb" src={src()!} alt="" decoding="async" width="320" height="180" />
             </Show>
             <Show when={picture()}>

@@ -126,14 +126,34 @@ export function itemOf(
             : null
     const coverId = coverPhoto ? `cover${coverPhoto.id.toString()}` : null
 
-    const own = m.getThumbnail('m') ?? m.thumbnails[0] ?? null
+        const own = m.getThumbnail('m') ?? m.thumbnails ?? null
     const photo = albumPhoto ? photoThumb(albumPhoto) : null
     const fallbackThumb = photo ?? own
     const thumbKey = coverLoc && coverId ? coverId : (fallbackThumb?.uniqueFileId ?? null)
     if (coverLoc && coverId) thumbnails.set(coverId, coverLoc)
     else if (fallbackThumb) thumbnails.set(fallbackThumb.uniqueFileId, fallbackThumb)
 
-
+    return {
+        key,
+        size,
+        dc: m.dcId && m.dcId >= 1 && m.dcId <= 5 ? m.dcId : undefined,
+        chatId: msg.chat.id,
+        messageId: msg.id,
+        duration: m.type === 'video' ? m.duration : 0,
+        title,
+        name: name || title,
+        chat: msg.chat.displayName,
+        date: msg.date.getTime(),
+        thumb: thumbKey,
+        cover: coverKey(m),
+        fileName: m.fileName ?? undefined,
+        zip: ZIP_NAME.test(m.fileName ?? '') || undefined,
+        ...alternatives(msg, raw?.media),
+        canBeSaved: !raw?.noforwards && !chatProtects(msg),
+        poster: poster ?? null,
+        ...(tile ? { tile } : {}),
+    }
+}
     return {
         key,
         size,

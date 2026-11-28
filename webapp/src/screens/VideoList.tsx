@@ -20,6 +20,9 @@ import type { SponsoredItem, Tile, VideoItem } from '../tg/types'
 import type { PosterAsk } from '../rules'
 import { dot } from '../ui/dot'
 
+// 👇 1. IMPORTAMOS LA FUNCIÓN PARA CARGAR LA MINIATURA DIRECTAMENTE
+import { loadThumb } from './thumbs'
+
 export function size(bytes: number): string {
     if (bytes >= 1e9) return t('format.size_gb', { size: formatNumber(bytes / 1e9, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
     return t('format.size_mb', { size: formatNumber(Math.max(1, Math.round(bytes / 1e6))) })
@@ -72,18 +75,33 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
     let el!: HTMLDivElement
     const [src, setSrc] = createSignal<string | null>(null)
     const [picture, setPicture] = createSignal<string | null>(null)
-    // Asked once the card is on screen (and its Home row has stayed there), taken back when it leaves (HX54).
-    // Not asked when it is an uploader's advert (promo.ts): the cover gradient stands in.
-    const { seen } = useCardThumb({ el: () => el, thumb: () => props.thumb, skip: () => isPromoCover(props.cover), open: useContext(AskGate), onUrl: setSrc })
+    
+    // 👇 2. CARGAMOS LA MINIATURA DIRECTAMENTE (Ignorando useCardThumb para forzar la carga)
+    createEffect(() => {
+        const thumbKey = props.thumb
+        if (!thumbKey || isPromoCover(props.cover)) {
+            setSrc(null)
+            return
+        }
+        let live = true
+        loadThumb(thumbKey).then((url) => {
+            if (live) setSrc(url)
+        }).catch((e) => {
+            console.error("Error cargando miniatura:", e)
+        })
+        onCleanup(() => (live = false))
+    })
+
     createEffect(() => {
         const ask = props.poster
-        if (!seen() || !ask || !settings().posters) return void setPicture(null)
+        // Cambiamos seen() por true porque ahora la miniatura se carga directo
+        if (!ask || !settings().posters) return void setPicture(null)
         let live = true
-        // The size the card is drawn at, so a phone's small cards take the lighter file.
         const size = posterSizeFor(el.clientWidth)
         againOnce(() => loadPoster(ask, size), (url) => live && setPicture(url), () => !live)
         onCleanup(() => (live = false))
     })
+    
     // The title's one score, only once its poster is up and only from what this browser keeps.
     const [score, setScore] = createSignal<number | null>(null)
     createEffect(() => {
@@ -93,8 +111,7 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
         keptRating(ask).then((r) => live && setScore(r), () => {})
         onCleanup(() => (live = false))
     })
-    // ← CORRECCIÓN: la miniatura solo se oculta si hay póster Y la imagen del póster cargó bien.
-    // Si no hay póster, la miniatura se muestra siempre.
+
     return (
         // The desktop's cover gradient for the title under everything, so a card waiting for its
         // frame or poster, or one with neither, is never a grey box.
@@ -103,33 +120,31 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
             <span class="card-mark" aria-hidden="true">
                 <Icon icon={PlayCircleIcon} size={56} />
             </span>
-            {/* ← CORRECCIÓN: la miniatura se muestra siempre que exista y no sea promo.
-                El CSS con .posted la ocultará solo si picture() tiene valor.
-                Pero si picture() es null, .posted no se aplica y la miniatura se ve. */}
-            <Show when={src() && !isPromoCover(props.cover)}>
-                <img class="card-thumb" src={src()!} alt="" decoding="async" width="320" height="180" />
+            {/* 👇 3. LE AGREGAMOS ESTILOS EN LÍNEA (z-index) PARA ASEGURAR QUE SE VEA SOBRE EL FONDO */}
+            <Show when={src()}>
+                <img class="card-thumb" src={src()!} alt="" decoding="async" width="320" height="180" style={{ position: 'absolute', 'object-fit': 'cover', width: '100%', height: '100%', top: 0, left: 0, 'z-index': 1 }} />
             </Show>
             <Show when={picture()}>
-                <img class="card-poster" src={picture()!} alt="" decoding="async" width="300" height="450" />
+                <img class="card-poster" src={picture()!} alt="" decoding="async" width="300" height="450" style={{ position: 'absolute', 'object-fit': 'cover', width: '100%', height: '100%', top: 0, left: 0, 'z-index': 2 }} />
             </Show>
             {/* The resolution pill (FormatBadge on a poster tile): 720p and up, only when known; text, not a control. */}
             <Show when={props.tile}>
-                <span class="card-format">{props.tile}</span>
+                <span class="card-format" style={{ 'z-index': 3 }}>{props.tile}</span>
             </Show>
             <Show when={score()}>
-                <span class="card-score" classList={{ lifted: !!props.progress }} role="img" aria-label={t('metadata.score_out_of_ten', { site: 'TMDB', score: score()! })}>
+                <span class="card-score" classList={{ lifted: !!props.progress }} role="img" aria-label={t('metadata.score_out_of_ten', { site: 'TMDB', score: score()! })} style={{ 'z-index': 3 }}>
                     <TmdbMark height={9} />
                     {score()!.toFixed(1)}
                 </span>
             </Show>
             <Show when={props.progress}>
-                <div class="card-progress">
+                <div class="card-progress" style={{ 'z-index': 3 }}>
                     <div style={{ width: `${Math.min(100, props.progress! * 100)}%` }} />
                 </div>
             </Show>
             <Show when={props.onPlay}>
                 {/* Shown by the stylesheet only on a desktop's hover; a span, since the card is a link already. */}
-                <span class="card-hover" aria-hidden="true">
+                <span class="card-hover" aria-hidden="true" style={{ 'z-index': 3 }}>
                     <span class="card-play" title={t('common.play')} onClick={(e) => props.onPlay!(e)}>
                         <Icon icon={PlayIcon} size={24} />
                     </span>

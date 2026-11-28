@@ -126,7 +126,7 @@ export function itemOf(
             : null
     const coverId = coverPhoto ? `cover${coverPhoto.id.toString()}` : null
 
-        const own = m.getThumbnail('m') ?? m.thumbnails ?? null
+        const own = m.getThumbnail('m') ?? m.thumbnails[0] ?? null
     const photo = albumPhoto ? photoThumb(albumPhoto) : null
     const fallbackThumb = photo ?? own
     const thumbKey = coverLoc && coverId ? coverId : (fallbackThumb?.uniqueFileId ?? null)

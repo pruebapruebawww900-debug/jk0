@@ -623,9 +623,9 @@ export const api = {
         return files.has(key)
     },
 
-    // 👇 AQUÍ ESTÁ EL CAMBIO CORREGIDO PARA TYPESCRIPT 👇
+    // 👇 FUNCIÓN CORREGIDA CON 'any' PARA EVITAR ERRORES DE TYPESCRIPT 👇
     async thumb(_: Ctx, key: string): Promise<ArrayBuffer> {
-        let t = thumbnails.get(key)
+        let t: any = thumbnails.get(key)
         
         if (!t) {
             try {
@@ -636,7 +636,7 @@ export const api = {
                         const videoCover = (msg.media as any).videoCover ?? (msg.media as any).cover
                         
                         if (videoCover && videoCover._ !== 'photoSizeEmpty') {
-                            t = videoCover as unknown as FileLocation
+                            t = videoCover
                             thumbnails.set(key, t)
                         }
                     }
@@ -647,8 +647,7 @@ export const api = {
         }
 
         if (!t) throw new Error('gone')
-        // 👇 FORZAMOS EL TIPO AQUÍ TAMBIÉN PARA EVITAR EL ERROR DE UNDEFINED
-        return own(await tg.downloadAsBuffer(t as unknown as import('@mtcute/web').FileLocation))
+        return own(await tg.downloadAsBuffer(t))
     },
 
     /** Bytes [offset, offset + limit) of a file, `limit` being a power of two that does not cross 1 MiB. */

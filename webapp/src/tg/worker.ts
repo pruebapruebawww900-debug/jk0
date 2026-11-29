@@ -623,7 +623,7 @@ export const api = {
         return files.has(key)
     },
 
-    // 👇 AQUÍ ESTÁ EL CAMBIO PARA BUSCAR LA NUEVA VIDEO COVER 👇
+    // 👇 AQUÍ ESTÁ EL CAMBIO CORREGIDO PARA TYPESCRIPT 👇
     async thumb(_: Ctx, key: string): Promise<ArrayBuffer> {
         let t = thumbnails.get(key)
         
@@ -634,8 +634,9 @@ export const api = {
                     const [msg] = await tg.getMessages(fileLoc.chatId, fileLoc.messageId)
                     if (msg && msg.media && msg.media.type === 'video') {
                         const videoCover = (msg.media as any).videoCover ?? (msg.media as any).cover
+                        // Forzamos el tipo para que TypeScript no de error
                         if (videoCover) {
-                            t = videoCover as tl.TypePhotoSize
+                            t = videoCover as unknown as import('@mtcute/web').FileLocation
                             thumbnails.set(key, t)
                         }
                     }

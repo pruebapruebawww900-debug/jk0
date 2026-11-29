@@ -20,7 +20,7 @@ import type { SponsoredItem, Tile, VideoItem } from '../tg/types'
 import type { PosterAsk } from '../rules'
 import { dot } from '../ui/dot'
 
-// 👇 1. IMPORTAMOS LA FUNCIÓN PARA CARGAR LA MINIATURA DIRECTAMENTE
+// 👇 IMPORTAMOS LA FUNCIÓN PARA CARGAR LA MINIATURA DIRECTAMENTE
 import { loadThumb } from './thumbs'
 
 export function size(bytes: number): string {
@@ -76,7 +76,7 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
     const [src, setSrc] = createSignal<string | null>(null)
     const [picture, setPicture] = createSignal<string | null>(null)
     
-    // 👇 2. CARGAMOS LA MINIATURA DIRECTAMENTE (Ignorando useCardThumb para forzar la carga)
+    // 👇 FORZAMOS LA CARGA DIRECTA DE LA MINIATURA
     createEffect(() => {
         const thumbKey = props.thumb
         if (!thumbKey || isPromoCover(props.cover)) {
@@ -87,14 +87,13 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
         loadThumb(thumbKey).then((url) => {
             if (live) setSrc(url)
         }).catch((e) => {
-            console.error("Error cargando miniatura:", e)
+            console.error("Fallo al cargar miniatura de Telegram:", e)
         })
         onCleanup(() => (live = false))
     })
 
     createEffect(() => {
         const ask = props.poster
-        // Cambiamos seen() por true porque ahora la miniatura se carga directo
         if (!ask || !settings().posters) return void setPicture(null)
         let live = true
         const size = posterSizeFor(el.clientWidth)
@@ -120,13 +119,15 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
             <span class="card-mark" aria-hidden="true">
                 <Icon icon={PlayCircleIcon} size={56} />
             </span>
-            {/* 👇 3. LE AGREGAMOS ESTILOS EN LÍNEA (z-index) PARA ASEGURAR QUE SE VEA SOBRE EL FONDO */}
+            
+            {/* 👇 AÑADIMOS ESTILOS EN LÍNEA (z-index) PARA OBLIGAR A QUE SE VEA ENCIMA DEL FONDO */}
             <Show when={src()}>
-                <img class="card-thumb" src={src()!} alt="" decoding="async" width="320" height="180" style={{ position: 'absolute', 'object-fit': 'cover', width: '100%', height: '100%', top: 0, left: 0, 'z-index': 1 }} />
+                <img class="card-thumb" src={src()!} alt="" decoding="async" style={{ position: 'absolute', width: '100%', height: '100%', top: 0, left: 0, 'object-fit': 'cover', 'z-index': 1 }} />
             </Show>
             <Show when={picture()}>
-                <img class="card-poster" src={picture()!} alt="" decoding="async" width="300" height="450" style={{ position: 'absolute', 'object-fit': 'cover', width: '100%', height: '100%', top: 0, left: 0, 'z-index': 2 }} />
+                <img class="card-poster" src={picture()!} alt="" decoding="async" style={{ position: 'absolute', width: '100%', height: '100%', top: 0, left: 0, 'object-fit': 'cover', 'z-index': 2 }} />
             </Show>
+            
             {/* The resolution pill (FormatBadge on a poster tile): 720p and up, only when known; text, not a control. */}
             <Show when={props.tile}>
                 <span class="card-format" style={{ 'z-index': 3 }}>{props.tile}</span>

@@ -635,7 +635,6 @@ export const api = {
                     if (msg && msg.media && msg.media.type === 'video') {
                         const videoCover = (msg.media as any).videoCover ?? (msg.media as any).cover
                         
-                        // Verificamos que exista y que no sea el tipo vacío de Telegram
                         if (videoCover && videoCover._ !== 'photoSizeEmpty') {
                             t = videoCover as unknown as FileLocation
                             thumbnails.set(key, t)
@@ -647,9 +646,9 @@ export const api = {
             }
         }
 
-        // TypeScript necesita saber que 't' no es undefined aquí
         if (!t) throw new Error('gone')
-        return own(await tg.downloadAsBuffer(t))
+        // 👇 FORZAMOS EL TIPO AQUÍ TAMBIÉN PARA EVITAR EL ERROR DE UNDEFINED
+        return own(await tg.downloadAsBuffer(t as unknown as import('@mtcute/web').FileLocation))
     },
 
     /** Bytes [offset, offset + limit) of a file, `limit` being a power of two that does not cross 1 MiB. */

@@ -76,6 +76,11 @@ function CardArt(props: { thumb: string | null; cover?: string | null; title: st
     const [src, setSrc] = createSignal<string | null>(null)
     const [picture, setPicture] = createSignal<string | null>(null)
     
+    // 👇 LOG PARA DIAGNÓSTICO: Ver qué llega desde el Worker
+    createEffect(() => {
+        console.log("TARJETA:", props.title, "| THUMB RECIBIDO:", props.thumb)
+    })
+
     // 👇 FORZAMOS LA CARGA DIRECTA DE LA MINIATURA
     createEffect(() => {
         const thumbKey = props.thumb

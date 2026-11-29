@@ -634,9 +634,10 @@ export const api = {
                     const [msg] = await tg.getMessages(fileLoc.chatId, fileLoc.messageId)
                     if (msg && msg.media && msg.media.type === 'video') {
                         const videoCover = (msg.media as any).videoCover ?? (msg.media as any).cover
-                        // Forzamos el tipo para que TypeScript no de error
-                        if (videoCover) {
-                            t = videoCover as unknown as import('@mtcute/web').FileLocation
+                        
+                        // Verificamos que exista y que no sea el tipo vacío de Telegram
+                        if (videoCover && videoCover._ !== 'photoSizeEmpty') {
+                            t = videoCover as unknown as FileLocation
                             thumbnails.set(key, t)
                         }
                     }
@@ -646,6 +647,7 @@ export const api = {
             }
         }
 
+        // TypeScript necesita saber que 't' no es undefined aquí
         if (!t) throw new Error('gone')
         return own(await tg.downloadAsBuffer(t))
     },
@@ -659,12 +661,6 @@ export const api = {
             try {
                 const res = await tg.call(
                     { _: 'upload.getFile', location: f.location, offset, limit },
-                    // A timeout, because mtcute's own is Infinity: a connection to a data centre that went quiet
-                    // (idle for a while, a link that dropped without saying so) answers nothing and nothing
-                    // fails, so the read hung for good ('This video hasn't started', Reload the same) until
-                    // the page was closed. Timed out, the reader's own retries ask again over a fresh send.
-                    // floodSleepThreshold 0: mtcute never sleeps through a flood wait of any length here. The error
-                    // reaches the reader, which waits it out while the other reads go on, and the page says how long.
                     { dcId: f.dcId, kind: 'download', abortSignal: ctx.signal, floodSleepThreshold: 0, timeout: CHUNK_TIMEOUT_MS },
                 )
                 if (res._ !== 'upload.file') throw new Error('Telegram sent a CDN redirect, which browsers cannot follow.')
@@ -674,7 +670,6 @@ export const api = {
                 // mtcute names it FILE_MIGRATE_%d and keeps the number apart.
                 const err = e as { text?: string; newDc?: number }
                 if (err.text?.startsWith('FILE_REFERENCE_') && !refreshed) {
-                    // Telegram's file references run out after a while: the message read again carries a new one.
                     refreshed = true
                     const [msg] = await tg.getMessages(f.chatId, f.messageId)
                     if (!msg || !itemOf(msg as Message, '', null)) throw new Error('gone')
@@ -734,8 +729,6 @@ self.onmessage = async (ev: MessageEvent<In>) => {
     const ctx: Ctx = {
         signal: abort.signal,
         emit: (data) => postMessage({ id, event: data }),
-        // A question still open when the call is aborted (the page left the QR code waiting for a
-        // password) fails, so the call ends instead of waiting for ever.
         ask: <T>(data: unknown) =>
             new Promise<T>((resolve, reject) => {
                 const n = ++askId

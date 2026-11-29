@@ -183,7 +183,6 @@ export const api = {
         return self ? { id: self.userId, name: null } : null
     },
 
-    /** The signed in user as Telegram has it now; a 401 (ended on another device) signs the page out. */
     /**
      * The signed in account's small Telegram photo, for its profile's round picture on the picker
      * (HX88); null when it has none, or one too big to keep beside the profile.
@@ -624,8 +623,28 @@ export const api = {
         return files.has(key)
     },
 
+    // 👇 AQUÍ ESTÁ EL CAMBIO PARA BUSCAR LA NUEVA VIDEO COVER 👇
     async thumb(_: Ctx, key: string): Promise<ArrayBuffer> {
-        const t = thumbnails.get(key)
+        let t = thumbnails.get(key)
+        
+        if (!t) {
+            try {
+                const fileLoc = files.get(key)
+                if (fileLoc) {
+                    const [msg] = await tg.getMessages(fileLoc.chatId, fileLoc.messageId)
+                    if (msg && msg.media && msg.media.type === 'video') {
+                        const videoCover = (msg.media as any).videoCover ?? (msg.media as any).cover
+                        if (videoCover) {
+                            t = videoCover as tl.TypePhotoSize
+                            thumbnails.set(key, t)
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("No se pudo buscar la video cover extra:", e)
+            }
+        }
+
         if (!t) throw new Error('gone')
         return own(await tg.downloadAsBuffer(t))
     },

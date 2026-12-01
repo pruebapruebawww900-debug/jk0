@@ -633,7 +633,9 @@ export const api = {
                 const fileLoc = files.get(key)
                 if (fileLoc) {
                     const [msg] = await tg.getMessages(fileLoc.chatId, fileLoc.messageId)
-                    if (msg && msg.raw && msg.raw.media && msg.raw.media._ === 'messageMediaDocument') {
+                    
+                    // Verificamos que sea un mensaje normal y que tenga media
+                    if (msg && msg.raw._ === 'message' && msg.raw.media && msg.raw.media._ === 'messageMediaDocument') {
                         const doc = msg.raw.media.document as any
                         // Buscamos la nueva portada (videoCover)
                         const videoCover = doc?.videoCover?.photo ?? doc?.videoCover

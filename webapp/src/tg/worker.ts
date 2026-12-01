@@ -183,7 +183,6 @@ export const api = {
         return self ? { id: self.userId, name: null } : null
     },
 
-    /** The signed in user as Telegram has it now; a 401 (ended on another device) signs the page out. */
     /**
      * The signed in account's small Telegram photo, for its profile's round picture on the picker
      * (HX88); null when it has none, or one too big to keep beside the profile.
@@ -633,30 +632,17 @@ export const api = {
                 const fileLoc = files.get(key)
                 if (fileLoc) {
                     const [msg] = await tg.getMessages(fileLoc.chatId, fileLoc.messageId)
-                    
-                    // Forzamos el tipo a 'any' para que TypeScript no se queje de 'media'
-                    const rawMsg = msg.raw as any
-                    
-                    if (rawMsg && rawMsg._ === 'message' && rawMsg.media && rawMsg.media._ === 'messageMediaDocument') {
-                        const doc = rawMsg.media.document as any
-                        const videoCover = doc?.videoCover?.photo ?? doc?.videoCover
+                    if (msg && msg.media && msg.media.type === 'video') {
+                        const videoCover = (msg.media as any).videoCover ?? (msg.media as any).cover
                         
-                        if (videoCover) {
+                        if (videoCover && videoCover._ !== 'photoSizeEmpty') {
                             t = videoCover
-                            thumbnails.set(key, t)
-                        }
-                    }
-                    
-                    if (!t && msg && msg.media) {
-                        const fallback = (msg.media as any).getThumbnail?.('m') ?? (msg.media as any).thumbnails?.[0]
-                        if (fallback) {
-                            t = fallback
                             thumbnails.set(key, t)
                         }
                     }
                 }
             } catch (e) {
-                console.warn("Error buscando miniatura extra:", e)
+                console.warn("No se pudo buscar la video cover extra:", e)
             }
         }
 
@@ -673,12 +659,6 @@ export const api = {
             try {
                 const res = await tg.call(
                     { _: 'upload.getFile', location: f.location, offset, limit },
-                    // A timeout, because mtcute's own is Infinity: a connection to a data centre that went quiet
-                    // (idle for a while, a link that dropped without saying so) answers nothing and nothing
-                    // fails, so the read hung for good ('This video hasn't started', Reload the same) until
-                    // the page was closed. Timed out, the reader's own retries ask again over a fresh send.
-                    // floodSleepThreshold 0: mtcute never sleeps through a flood wait of any length here. The error
-                    // reaches the reader, which waits it out while the other reads go on, and the page says how long.
                     { dcId: f.dcId, kind: 'download', abortSignal: ctx.signal, floodSleepThreshold: 0, timeout: CHUNK_TIMEOUT_MS },
                 )
                 if (res._ !== 'upload.file') throw new Error('Telegram sent a CDN redirect, which browsers cannot follow.')
@@ -688,7 +668,6 @@ export const api = {
                 // mtcute names it FILE_MIGRATE_%d and keeps the number apart.
                 const err = e as { text?: string; newDc?: number }
                 if (err.text?.startsWith('FILE_REFERENCE_') && !refreshed) {
-                    // Telegram's file references run out after a while: the message read again carries a new one.
                     refreshed = true
                     const [msg] = await tg.getMessages(f.chatId, f.messageId)
                     if (!msg || !itemOf(msg as Message, '', null)) throw new Error('gone')
@@ -748,8 +727,6 @@ self.onmessage = async (ev: MessageEvent<In>) => {
     const ctx: Ctx = {
         signal: abort.signal,
         emit: (data) => postMessage({ id, event: data }),
-        // A question still open when the call is aborted (the page left the QR code waiting for a
-        // password) fails, so the call ends instead of waiting for ever.
         ask: <T>(data: unknown) =>
             new Promise<T>((resolve, reject) => {
                 const n = ++askId

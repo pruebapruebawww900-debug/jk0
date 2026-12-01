@@ -624,29 +624,29 @@ export const api = {
         return files.has(key)
     },
 
+    // 👇 FUNCIÓN CORREGIDA CON 'any' PARA EVITAR ERRORES DE TYPESCRIPT 👇
     async thumb(_: Ctx, key: string): Promise<ArrayBuffer> {
         let t: any = thumbnails.get(key)
         
-        // Si no está en la lista, lo buscamos directamente en el mensaje de Telegram
         if (!t) {
             try {
                 const fileLoc = files.get(key)
                 if (fileLoc) {
                     const [msg] = await tg.getMessages(fileLoc.chatId, fileLoc.messageId)
                     
-                    // Verificamos que sea un mensaje normal y que tenga media
-                    if (msg && msg.raw._ === 'message' && msg.raw.media && msg.raw.media._ === 'messageMediaDocument') {
-                        const doc = msg.raw.media.document as any
-                        // Buscamos la nueva portada (videoCover)
+                    // Forzamos el tipo a 'any' para que TypeScript no se queje de 'media'
+                    const rawMsg = msg.raw as any
+                    
+                    if (rawMsg && rawMsg._ === 'message' && rawMsg.media && rawMsg.media._ === 'messageMediaDocument') {
+                        const doc = rawMsg.media.document as any
                         const videoCover = doc?.videoCover?.photo ?? doc?.videoCover
                         
                         if (videoCover) {
                             t = videoCover
-                            thumbnails.set(key, t) // La guardamos en caché
+                            thumbnails.set(key, t)
                         }
                     }
                     
-                    // Si no hay videoCover, buscamos la miniatura normal
                     if (!t && msg && msg.media) {
                         const fallback = (msg.media as any).getThumbnail?.('m') ?? (msg.media as any).thumbnails?.[0]
                         if (fallback) {
